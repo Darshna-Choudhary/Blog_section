@@ -134,9 +134,15 @@ def search_blogs():
 
         query = {}
         if title_query:
-            query["title"] = {"$regex": re.escape(title_query), "$options": "i"}
+            # Search in title, content, and tags
+            query["$or"] = [
+                {"title": {"$regex": re.escape(title_query), "$options": "i"}},
+                {"content": {"$regex": re.escape(title_query), "$options": "i"}},
+                {"tags": {"$regex": re.escape(title_query), "$options": "i"}}
+            ]
         if tag_query:
-            query["tags"] = tag_query
+            # Case-insensitive tag matching
+            query["tags"] = {"$regex": f"^{re.escape(tag_query)}$", "$options": "i"}
 
         # Sorting rules
         sort_field, sort_order = "created_at", -1
@@ -255,7 +261,13 @@ def like_blog(blog_id):
         )
         if result.matched_count == 0:
             return jsonify({"error": "Blog not found"}), 404
-        return jsonify({"message": "Like added!"}), 200
+        
+        # Get the updated blog to return the new likes count
+        updated_blog = collection.find_one({"_id": ObjectId(blog_id)})
+        return jsonify({
+            "message": "Like added!",
+            "likes": updated_blog.get("likes", 0)
+        }), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

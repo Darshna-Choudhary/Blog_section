@@ -1,0 +1,199 @@
+┌──────────────────────────────────────────────────────────────────┐
+│                     React App Architecture                        │
+└──────────────────────────────────────────────────────────────────┘
+
+                            App.js (Router)
+                                  │
+                    ┌─────────────┴─────────────┐
+                    │                           │
+                    ▼                           ▼
+            BlogList Page (/)          BlogDetail Page (/blog/:id)
+            ┌─────────────┐                ┌─────────────┐
+            │   Header    │                │   Header    │
+            ├─────────────┤                ├─────────────┤
+            │             │                │ Breadcrumb  │
+            │  ┌────────┐ │                ├─────────────┤
+            │  │ Blog   │ │                │  Category   │
+            │  │ Card   │ │                │   Title     │
+            │  │   x9   │ │                │   Meta      │
+            │  └────────┘ │                │   Image     │
+            │             │                │  Content    │
+            │ Pagination  │                │   Tags      │
+            │             │                │  Actions    │
+            │  Sidebar    │                │  Comments   │
+            │  - Sort     │                │             │
+            │  - Recent   │                │  Sidebar    │
+            │  - Tags     │                │  - Recent   │
+            │             │                │  - Tags     │
+            ├─────────────┤                ├─────────────┤
+            │   Footer    │                │   Footer    │
+            └─────────────┘                └─────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────┐
+│                      Component Tree                               │
+└──────────────────────────────────────────────────────────────────┘
+
+App.js
+├── BlogList.js
+│   ├── Header.js
+│   ├── BlogCard.js (multiple instances)
+│   └── Footer.js
+│
+└── BlogDetail.js
+    ├── Header.js
+    └── Footer.js
+
+
+┌──────────────────────────────────────────────────────────────────┐
+│                     Data Flow Diagram                             │
+└──────────────────────────────────────────────────────────────────┘
+
+┌─────────┐                    ┌──────────┐                 ┌─────────┐
+│ Browser │ ◄──── HTTP ──────► │  React   │ ◄─── API ────► │  Flask  │
+│         │                    │  App     │                 │ Backend │
+└─────────┘                    └──────────┘                 └─────────┘
+                                    │                            │
+                                    │                            │
+                                    ▼                            ▼
+                              Component State             ┌──────────┐
+                              - blogs[]                   │ MongoDB  │
+                              - loading                   │ Database │
+                              - currentPage               └──────────┘
+                              - sortBy
+
+
+┌──────────────────────────────────────────────────────────────────┐
+│                    API Endpoints Used                             │
+└──────────────────────────────────────────────────────────────────┘
+
+Frontend                          Backend
+────────                          ───────
+BlogList.js  ──GET /blogs──►      blog_routes.py
+              ◄── JSON data ───   (with pagination & sorting)
+
+BlogCard.js  ──Navigate──►        URL: /blog/:id
+
+BlogDetail   ──GET /blogs/:id──►  blog_routes.py
+              ◄── Blog data ───   (single blog)
+
+             ──PATCH /like──►      blog_routes.py
+              ◄── Success ───     (increment likes)
+
+             ──POST /comment──►   blog_routes.py
+              ◄── Success ───     (add comment)
+
+
+┌──────────────────────────────────────────────────────────────────┐
+│                      State Management                             │
+└──────────────────────────────────────────────────────────────────┘
+
+BlogList Component State:
+  ┌────────────────────────────────────┐
+  │ blogs: Array<Blog>                 │
+  │ loading: boolean                   │
+  │ currentPage: number                │
+  │ totalPages: number                 │
+  │ sortBy: string                     │
+  │ recentBlogs: Array<Blog>           │
+  │ allTags: Array<string>             │
+  └────────────────────────────────────┘
+
+BlogDetail Component State:
+  ┌────────────────────────────────────┐
+  │ blog: Blog | null                  │
+  │ loading: boolean                   │
+  │ recentBlogs: Array<Blog>           │
+  │ allTags: Array<string>             │
+  │ commentName: string                │
+  │ commentText: string                │
+  │ liked: boolean                     │
+  └────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────┐
+│                    User Interaction Flow                          │
+└──────────────────────────────────────────────────────────────────┘
+
+1. Homepage Load
+   ┌────────┐
+   │ User   │ → Opens localhost:3000
+   └────────┘
+      ↓
+   ┌────────┐
+   │ React  │ → Fetches GET /blogs
+   └────────┘
+      ↓
+   ┌────────┐
+   │Display │ → Shows blog cards in grid
+   └────────┘
+
+2. Read Blog
+   ┌────────┐
+   │ User   │ → Clicks "Read More"
+   └────────┘
+      ↓
+   ┌────────┐
+   │Navigate│ → /blog/:id
+   └────────┘
+      ↓
+   ┌────────┐
+   │ React  │ → Fetches GET /blogs/:id
+   └────────┘
+      ↓
+   ┌────────┐
+   │Display │ → Shows full blog content
+   └────────┘
+
+3. Like Blog
+   ┌────────┐
+   │ User   │ → Clicks heart button
+   └────────┘
+      ↓
+   ┌────────┐
+   │ React  │ → Sends PATCH /blogs/:id/like
+   └────────┘
+      ↓
+   ┌────────┐
+   │Update  │ → Increments counter, changes color
+   └────────┘
+
+4. Add Comment
+   ┌────────┐
+   │ User   │ → Fills form, clicks submit
+   └────────┘
+      ↓
+   ┌────────┐
+   │ React  │ → Sends POST /blogs/:id/comment
+   └────────┘
+      ↓
+   ┌────────┐
+   │Refresh │ → Re-fetches blog, shows new comment
+   └────────┘
+
+
+┌──────────────────────────────────────────────────────────────────┐
+│                   Responsive Breakpoints                          │
+└──────────────────────────────────────────────────────────────────┘
+
+Desktop (> 1200px)
+┌──────────────────────────────────────┐
+│ [Blog] [Blog] [Blog]      [Sidebar]  │
+│ [Blog] [Blog] [Blog]      [Sidebar]  │
+│ [Blog] [Blog] [Blog]      [Sidebar]  │
+└──────────────────────────────────────┘
+
+Tablet (768px - 1200px)
+┌──────────────────────────────────────┐
+│ [Blog] [Blog]            [Sidebar]   │
+│ [Blog] [Blog]            [Sidebar]   │
+│ [Blog] [Blog]            [Sidebar]   │
+└──────────────────────────────────────┘
+
+Mobile (< 768px)
+┌──────────────────────────────────────┐
+│           [Sidebar]                  │
+│           [Blog]                     │
+│           [Blog]                     │
+│           [Blog]                     │
+└──────────────────────────────────────┘
